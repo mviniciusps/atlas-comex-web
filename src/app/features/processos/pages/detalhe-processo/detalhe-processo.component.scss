@@ -249,18 +249,21 @@ h1 {
 }
 
 .documento {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 14px;
+    margin: 0;
+    padding: 12px;
     border: 1px solid #e3eae8;
     border-radius: 8px;
+    background: #fff;
 }
 
-.documento div {
+.documento-identificacao {
     display: grid;
-    gap: 5px;
+    min-width: 0;
+    gap: 3px;
+}
+
+.documento-identificacao strong {
+    overflow-wrap: anywhere;
 }
 
 .documento strong {
@@ -294,6 +297,13 @@ h1 {
     background: #fff;
     color: #172321;
     font: inherit;
+}
+
+.documento-acoes {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
 }
 
 

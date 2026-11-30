@@ -36,8 +36,7 @@
   <section class="cartao" id="documentos">
     <h2>Documentos do embarque</h2>
     <p class="texto-apoio">
-      Adicione invoice, packing list, conhecimento de carga e outros arquivos
-      para conferência.
+      Anexe invoice, packing list, conhecimento de carga e outros documentos do embarque.
     </p>
 
     <div class="resumo-conferencia">
@@ -59,15 +58,98 @@
       }
     </div>
 
-    <label class="area-upload">
-      <input class="entrada-arquivos" type="file" multiple accept=".pdf,.xml,.xlsx,.xls,.jpg,.jpeg,.png"
-        (change)="adicionarDocumentos($event)" />
+    <button
+      class="btn btn-success mt-3"
+      type="button"
+      (click)="abrirDialogoUpload()"
+    >
+      + Adicionar documento
+    </button>
 
-      <span class="upload-icone" aria-hidden="true">↑</span>
-      <strong>Selecionar arquivos</strong>
-      <span>PDF, XML, Excel ou imagem</span>
+    @if (dialogoUploadAberto) {
+      <div class="modal-backdrop fade show"></div>
 
-    </label>
+      <div
+        class="modal d-block"
+        tabindex="-1"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-upload-documento"
+      >
+        <div class="modal-dialog modal-dialog-centered">
+          <section class="modal-content">
+            <div class="modal-header">
+              <h2 class="modal-title fs-5" id="titulo-upload-documento">
+                Anexar documentos
+              </h2>
+            </div>
+
+            <div class="modal-body">
+              <label class="d-block mb-3">
+                Arquivo(s)
+                <input
+                  class="form-control"
+                  type="file"
+                  multiple
+                  accept=".pdf,.xml,.xlsx,.xls,.jpg,.jpeg,.png,.tif,.tiff"
+                  (change)="selecionarDocumentos($event)"
+                />
+              </label>
+
+              <label class="d-block mb-3">
+                Tipo de documento
+                <select class="form-select" [(ngModel)]="tipoDocumentoNovo">
+                  @for (tipo of tiposDocumentoDisponiveis; track tipo) {
+                    <option [ngValue]="tipo">{{ tipo }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="form-check">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  [(ngModel)]="incluirNovoNaDuimp"
+                />
+                <span class="form-check-label">Incluir na DUIMP</span>
+              </label>
+
+            @if (mensagensUpload.length > 0) {
+              <ul class="avisos-upload mt-3 mb-0" role="alert">
+                @for (mensagem of mensagensUpload; track mensagem) {
+                  <li>{{ mensagem }}</li>
+                }
+              </ul>
+            }
+
+              @if (arquivosSelecionados.length > 0) {
+                <p class="mt-3 mb-0">
+                  {{ arquivosSelecionados.length }} arquivo(s) selecionado(s)
+                </p>
+              }
+            </div>
+
+            <div class="modal-footer">
+              <button
+                class="btn btn-outline-secondary"
+                type="button"
+                (click)="cancelarDialogoUpload()"
+              >
+                Cancelar
+              </button>
+              <button
+                class="btn btn-success"
+                type="button"
+                [disabled]="arquivosSelecionados.length === 0 || carregandoDocumentos"
+                (click)="salvarDocumentosSelecionados()"
+              >
+                {{ carregandoDocumentos ? 'Enviando...' : 'Salvar documentos' }}
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    }
 
     @if (mensagensUpload.length > 0) {
     <ul class="avisos-upload" role="alert">
@@ -84,64 +166,61 @@
     @if (documentos.length > 0) {
     <ul class="lista-documentos">
       @for (documento of documentos; track documento.idDocumento) {
-      <li class="documento">
-        <div>
+      <li class="documento row align-items-center g-3">
+        <div class="documento-identificacao col-12 col-lg-4">
           <strong>{{ documento.nomeArquivo }}</strong>
-
-          <div class="form-check">
-            <input
-              class="form-check-input"
-              type="checkbox"
-              [id]="'incluir-duimp-' + documento.idDocumento"
-              [ngModel]="documento.incluirNaDuimp"
-              (ngModelChange)="atualizarInclusaoNaDuimp(documento, $event)"
-            />
-            <label
-              class="form-check-label"
-              [for]="'incluir-duimp-' + documento.idDocumento"
-            >
-              Incluir na DUIMP
-            </label>
-          </div>
-
-          <label class="seletor-tipo">
-            Tipo do documento
-            <select [(ngModel)]="documento.tipoDocumento" (ngModelChange)="atualizarTipoDocumento(documento, $event)">
-              @for (tipo of tiposDocumentoDisponiveis; track tipo) {
-              <option [ngValue]="tipo">{{ tipo }}</option>
-              }
-            </select>
-          </label>
-
-          <label class="seletor-tipo">
-            Conferência
-            <select [(ngModel)]="documento.statusConferencia"
-              (ngModelChange)="atualizarStatusDocumento(documento, $event)">
-              @for (status of statusConferenciaDisponiveis; track status) {
-              <option [ngValue]="status">{{ status }}</option>
-              }
-            </select>
-          </label>
-
           <span>{{ formatarTamanhoArquivo(documento.tamanhoBytes) }}</span>
-          <span>
-            Enviado em {{ documento.dataUpload | date:'dd/MM/yyyy HH:mm' }}
-          </span>
+          <span>Enviado em {{ documento.dataUpload | date:'dd/MM/yyyy HH:mm' }}</span>
         </div>
 
-        <button
-          class="btn btn-outline-secondary btn-sm"
-          type="button"
-          [attr.aria-label]="'Baixar documento ' + documento.nomeArquivo"
-          (click)="baixarDocumento(documento)"
-        >
-          Baixar
-        </button>
+        <label class="seletor-tipo col-12 col-lg-3">
+          Tipo do documento
+          <select
+            class="form-select"
+            [(ngModel)]="documento.tipoDocumento"
+            (ngModelChange)="atualizarTipoDocumento(documento, $event)"
+          >
+            @for (tipo of tiposDocumentoDisponiveis; track tipo) {
+              <option [ngValue]="tipo">{{ tipo }}</option>
+            }
+          </select>
+        </label>
 
-        <button class="botao-remover" type="button" [attr.aria-label]="'Excluir documento ' + documento.nomeArquivo"
-          (click)="excluirDocumento(documento)">
-          Excluir
-        </button>
+        <div class="form-check col-12 col-lg-2">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            [id]="'incluir-duimp-' + documento.idDocumento"
+            [ngModel]="documento.incluirNaDuimp"
+            (ngModelChange)="atualizarInclusaoNaDuimp(documento, $event)"
+          />
+          <label
+            class="form-check-label"
+            [for]="'incluir-duimp-' + documento.idDocumento"
+          >
+            Incluir na DUIMP
+          </label>
+        </div>
+
+        <div class="documento-acoes col-12 col-lg-3">
+          <button
+            class="btn btn-outline-secondary btn-sm"
+            type="button"
+            [attr.aria-label]="'Baixar documento ' + documento.nomeArquivo"
+            (click)="baixarDocumento(documento)"
+          >
+            Baixar
+          </button>
+
+          <button
+            class="botao-remover"
+            type="button"
+            [attr.aria-label]="'Excluir documento ' + documento.nomeArquivo"
+            (click)="excluirDocumento(documento)"
+          >
+            Excluir
+          </button>
+        </div>
       </li>
       }
     </ul>

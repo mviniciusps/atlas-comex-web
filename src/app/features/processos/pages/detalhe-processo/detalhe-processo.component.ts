@@ -5,7 +5,6 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import type {
   DocumentoProcesso,
-  StatusConferenciaDocumento,
   TipoDocumento,
 } from '../../models/documento-processo.model';
 import { DocumentosService } from '../../services/documentos.service';
@@ -32,6 +31,10 @@ export class DetalheProcessoComponent implements OnInit {
   mensagensUpload: string[] = [];
   documentos: DocumentoProcesso[] = [];
   carregandoDocumentos = false;
+  dialogoUploadAberto = false;
+  arquivosSelecionados: File[] = [];
+  tipoDocumentoNovo: TipoDocumento = 'Outro';
+  incluirNovoNaDuimp = false;
 
   readonly tiposDocumentoDisponiveis: TipoDocumento[] = [
     'Invoice',
@@ -40,12 +43,6 @@ export class DetalheProcessoComponent implements OnInit {
     'Certificado',
     'Outro'
   ];
-
-  readonly statusConferenciaDisponiveis: StatusConferenciaDocumento[] = [
-    'Aguardando conferência',
-    'Conferido',
-    'Com divergência'
-  ]
 
   private readonly extensoesPermitidas = [
     '.pdf',
@@ -66,7 +63,7 @@ export class DetalheProcessoComponent implements OnInit {
     private processosService: ProcessosService,
     private documentosService: DocumentosService,
     private historicoProcessoService: HistoricoProcessoService,
-  ) {}
+  ) { }
 
   get eventosHistorico(): EventoProcesso[] {
     return this.historicoProcessoService.listar(this.processoNumero);
@@ -142,7 +139,7 @@ export class DetalheProcessoComponent implements OnInit {
     });
   }
 
-  adicionarDocumentos(event: Event): void {
+  selecionarDocumentos(event: Event): void {
     const input = event.target as HTMLInputElement;
     const arquivos = Array.from(input.files ?? []);
     const arquivosValidos: File[] = [];
@@ -164,7 +161,7 @@ export class DetalheProcessoComponent implements OnInit {
 
       if (arquivo.size > this.tamanhoMaximoArquivo) {
         this.mensagensUpload.push(
-          `${arquivo.name}: excede o limite de 20 MB.`,
+          `${arquivo.name}: excede o limite de 25 MB.`,
         );
         continue;
       }
@@ -172,12 +169,22 @@ export class DetalheProcessoComponent implements OnInit {
       arquivosValidos.push(arquivo);
     }
 
-    this.enviarArquivos(arquivosValidos);
+    this.arquivosSelecionados = arquivosValidos;
+
+    if (arquivosValidos.length === 1) {
+      this.tipoDocumentoNovo = this.identificarTipoDocumento(
+        arquivosValidos[0].name,
+      );
+    }
 
     input.value = '';
   }
 
-  private enviarArquivos(arquivos: File[]): void {
+  private enviarArquivos(
+    arquivos: File[],
+    tipoDocumento: TipoDocumento,
+    incluirNaDuimp: boolean,
+  ): void {
     const idProcesso = this.processo?.idProcesso;
 
     if (idProcesso === undefined || arquivos.length === 0) return;
@@ -204,7 +211,7 @@ export class DetalheProcessoComponent implements OnInit {
     this.carregandoDocumentos = true;
     const envios = arquivosSemDuplicidade.map((arquivo) =>
       this.documentosService
-        .enviar(idProcesso, arquivo, this.identificarTipoDocumento(arquivo.name))
+        .enviar(idProcesso, arquivo, tipoDocumento, incluirNaDuimp)
         .pipe(catchError(() => of(null))),
     );
 
@@ -289,36 +296,6 @@ export class DetalheProcessoComponent implements OnInit {
         error: () => {
           this.mensagensUpload = [
             'Não foi possível atualizar o tipo do documento.',
-          ];
-          this.atualizarDocumentos();
-        },
-      });
-  }
-
-  atualizarStatusDocumento(
-    documento: DocumentoProcesso,
-    statusConferencia: StatusConferenciaDocumento,
-  ): void {
-    const idProcesso = this.processo?.idProcesso;
-
-    if (idProcesso === undefined) return;
-
-    this.documentosService
-      .atualizarStatusConferencia(
-        idProcesso,
-        documento.idDocumento,
-        statusConferencia,
-      )
-      .subscribe({
-        next: () => {
-          this.historicoProcessoService.registrar(
-            this.processoNumero,
-            `Conferência atualizada: ${documento.nomeArquivo} — ${statusConferencia}`,
-          );
-        },
-        error: () => {
-          this.mensagensUpload = [
-            'Não foi possível atualizar a conferência do documento.',
           ];
           this.atualizarDocumentos();
         },
@@ -426,6 +403,31 @@ export class DetalheProcessoComponent implements OnInit {
           this.atualizarDocumentos();
         },
       });
+  }
+
+  abrirDialogoUpload(): void {
+    this.mensagensUpload = [];
+    this.arquivosSelecionados = [];
+    this.tipoDocumentoNovo = 'Outro';
+    this.incluirNovoNaDuimp = false;
+    this.dialogoUploadAberto = true;
+  }
+
+  cancelarDialogoUpload(): void {
+    this.dialogoUploadAberto = false;
+    this.arquivosSelecionados = [];
+  }
+
+  salvarDocumentosSelecionados(): void {
+    if (this.arquivosSelecionados.length === 0) return;
+
+    this.enviarArquivos(
+      this.arquivosSelecionados,
+      this.tipoDocumentoNovo,
+      this.incluirNovoNaDuimp,
+    );
+
+    this.cancelarDialogoUpload();
   }
 
 }

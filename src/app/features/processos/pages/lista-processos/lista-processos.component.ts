@@ -615,6 +615,29 @@ export class ListaProcessosComponent implements OnInit {
     return primeiroNome?.toLocaleUpperCase('pt-BR') ?? '';
   }
 
+  
+  //Traz o Nome do Importador seguido dos 4 ultimos digitos do CNPJ
+  rotuloAbaImportador(cliente: string): string {
+    //Semelhanta a um array de valores únicos
+    const finais = new Set<string>();
+
+    for (const processo of this.processos) {
+      if (processo.importador?.trim() !== cliente || !processo.cnpjImportador) {
+        continue;
+      }
+
+      //Normalizando CNPJ
+      const cnpj = this.normalizarCnpj(processo.cnpjImportador);
+      if (/^[A-Z0-9]{12}\d{2}$/.test(cnpj)) { //REGEX
+        finais.add(`${cnpj.slice(10, 12)}-${cnpj.slice(12)}`); //extrai caracteres finais
+      }
+    }
+
+    const nome = this.primeiroNomeImportador(cliente);
+    return [nome, ...Array.from(finais).sort()].join(' ');
+  }
+
+
   formatarCnpj(valor?: string | null): string {
     const cnpj = (valor ?? '').replace(/[^0-9a-z]/gi, '').toUpperCase();
 

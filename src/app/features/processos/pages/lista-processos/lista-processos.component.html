@@ -257,7 +257,7 @@
       @for (cliente of clientesImportadores; track cliente) {
       <button type="button" class="nav-link" [class.active]="cliente === clienteAtivo" [title]="cliente"
         [attr.aria-selected]="cliente === clienteAtivo" (click)="selecionarCliente(cliente)">
-        {{ primeiroNomeImportador(cliente) }}
+        {{ rotuloAbaImportador(cliente) }}
       </button>
       }
     </nav>
