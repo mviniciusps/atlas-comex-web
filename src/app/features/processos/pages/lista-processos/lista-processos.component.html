@@ -5,7 +5,7 @@
       <img class="logo-atlas" src="/atlas-comex-logo.png" alt="Logotipo Atlas Comex" />
       <!-- <p class="sobretitulo">ATLAS COMEX</p> -->
       <!-- <div>
-        <h1>{{ clienteAtivo }}</h1>
+        <h1>{{ clienteAtivo?.nome ?? 'Clientes' }}</h1>
       </div> -->
     </div>
 
@@ -254,10 +254,12 @@
   <section class="painel-processos d-flex flex-column flex-grow-1">
     <!-- Cada botão representa um importador; a aba ativa controla o grid abaixo. -->
     <nav class="nav nav-tabs px-4 pt-3 flex-shrink-0" aria-label="Clientes importadores">
-      @for (cliente of clientesImportadores; track cliente) {
-      <button type="button" class="nav-link" [class.active]="cliente === clienteAtivo" [title]="cliente"
-        [attr.aria-selected]="cliente === clienteAtivo" (click)="selecionarCliente(cliente)">
-        {{ rotuloAbaImportador(cliente) }}
+
+      @let chaveAtiva = clienteAtivo?.chave;
+      @for (cliente of clientesImportadores; track cliente.chave) {
+      <button type="button" class="nav-link" [class.active]="cliente.chave === chaveAtiva" [title]="cliente.nome"
+        [attr.aria-selected]="cliente.chave === chaveAtiva" (click)="selecionarCliente(cliente.chave)">
+        {{ primeiroNomeImportador(cliente.nome) }}
       </button>
       }
     </nav>

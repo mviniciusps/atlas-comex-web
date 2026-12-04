@@ -64,8 +64,17 @@ export class ListaProcessosComponent implements OnInit {
   dadosCnpjConsultados = false;
   editandoDadosImportador = false;
   private ultimoCnpjConsultado = '';
-
   importadores: ImportadorApiDto[] = [];
+  private chaveCliente(processo: Processo): string {
+    const cnpj = this.normalizarCnpj(processo.cnpjImportador ?? '');
+
+    if (/^[A-Z0-9]{12}\d{2}$/.test(cnpj)) {
+      return `raiz:${cnpj.slice(0, 8)}`;
+    }
+
+    const nome = processo.importador?.trim() || 'Importador não identificado';
+    return `nome:${nome.toLocaleUpperCase('pt-BR')}`;
+  }
 
   // Identifica o que realmente mudou na tela (grid).
   private readonly dadosOriginais = new Map<
@@ -112,7 +121,7 @@ export class ListaProcessosComponent implements OnInit {
     this.processosService.carregar().subscribe({
       next: (processos) => {
         this.definirDadosOriginais(processos);
-        this.clienteSelecionado = processos[0]?.importador ?? null;
+        this.clienteSelecionado = processos[0] ? this.chaveCliente(processos[0]) : null;
         this.carregandoProcessos = false;
       },
       error: (erro: unknown) => {
@@ -435,7 +444,7 @@ export class ListaProcessosComponent implements OnInit {
       .subscribe({
         next: (processo) => {
           this.guardarDadosOriginais(processo);
-          this.clienteSelecionado = processo.importador;
+          this.clienteSelecionado = this.chaveCliente(processo);
           this.processoSelecionado = null;
 
           this.historicoProcessoService.registrar(
@@ -592,49 +601,30 @@ export class ListaProcessosComponent implements OnInit {
     return this.processosService.listar();
   }
 
-  get clientesImportadores(): string[] {
-    return [
-      ...new Set(
-        this.processos
-          .map(
-            (processo) =>
-              processo.importador?.trim() || 'Importador não identificado',
-          )
-          .filter(Boolean),
-      ),
-    ].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  get clientesImportadores(): { chave: string; nome: string }[] {
+    const clientes = new Map<string, string>();
+
+    for (const processo of this.processos) {
+      const chave = this.chaveCliente(processo);
+      const nome = processo.importador?.trim() || 'Importador não identificado';
+
+      if (!clientes.has(chave)) clientes.set(chave, nome);
+    }
+
+    return Array.from(clientes, ([chave, nome]) => ({ chave, nome }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   }
 
-  get clienteAtivo(): string {
-    return this.clienteSelecionado ?? this.clientesImportadores[0] ?? 'Clientes';
+  get clienteAtivo(): { chave: string; nome: string } | undefined {
+    const clientes = this.clientesImportadores;
+    return clientes.find((cliente) => cliente.chave === this.clienteSelecionado)
+      ?? clientes[0];
   }
 
   primeiroNomeImportador(nomeImportador: string): string {
     const primeiroNome = nomeImportador.trim().split(/\s+/)[0];
 
     return primeiroNome?.toLocaleUpperCase('pt-BR') ?? '';
-  }
-
-  
-  //Traz o Nome do Importador seguido dos 4 ultimos digitos do CNPJ
-  rotuloAbaImportador(cliente: string): string {
-    //Semelhanta a um array de valores únicos
-    const finais = new Set<string>();
-
-    for (const processo of this.processos) {
-      if (processo.importador?.trim() !== cliente || !processo.cnpjImportador) {
-        continue;
-      }
-
-      //Normalizando CNPJ
-      const cnpj = this.normalizarCnpj(processo.cnpjImportador);
-      if (/^[A-Z0-9]{12}\d{2}$/.test(cnpj)) { //REGEX
-        finais.add(`${cnpj.slice(10, 12)}-${cnpj.slice(12)}`); //extrai caracteres finais
-      }
-    }
-
-    const nome = this.primeiroNomeImportador(cliente);
-    return [nome, ...Array.from(finais).sort()].join(' ');
   }
 
 
@@ -702,10 +692,9 @@ export class ListaProcessosComponent implements OnInit {
   }
 
   get processosDoCliente(): Processo[] {
+    const chaveAtiva = this.clienteAtivo?.chave;
     const processos = this.processosFiltrados.filter(
-      (processo) =>
-        (processo.importador?.trim() || 'Importador não identificado') ===
-        this.clienteAtivo,
+      (processo) => this.chaveCliente(processo) === chaveAtiva,
     );
 
     const campo = this.campoOrdenacao;
