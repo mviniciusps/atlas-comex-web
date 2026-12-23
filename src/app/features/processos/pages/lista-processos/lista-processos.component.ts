@@ -14,23 +14,25 @@ import { ImportadoresService } from '../../services/importadores.service';
 import { ProcessosService } from '../../services/processos.service';
 import { catchError, forkJoin, map, of } from 'rxjs';
 
-// Campos que podem ser ordenados no grid principal.
-type CampoOrdenacaoProcesso =
-  | 'numero'
-  | 'referenciaCliente'
-  | 'previsaoChegada'
-  | 'chegada'
-  | 'exportador'
-  | 'observacoes'
-  | 'cnpjImportador'
-  | 'conhecimentoMaster'
-  | 'conhecimentoHouse'
-  | 'modalidade'
-  | 'ceMercanteRuc'
-  | 'numeroDuimp'
-  | 'dataRegistroDuimp'
-  | 'dataDesembaraco'
-  | 'recintoAlfandegado';
+const colunasProcessos = [
+  { campo: 'numero', titulo: 'Número do processo' },
+  { campo: 'referenciaCliente', titulo: 'Ref. Cliente' },
+  { campo: 'previsaoChegada', titulo: 'Previsão de chegada' },
+  { campo: 'chegada', titulo: 'Chegada' },
+  { campo: 'exportador', titulo: 'Exportador' },
+  { campo: 'observacoes', titulo: 'Observações' },
+  { campo: 'cnpjImportador', titulo: 'CNPJ' },
+  { campo: 'conhecimentoMaster', titulo: 'Conhecimento Master' },
+  { campo: 'conhecimentoHouse', titulo: 'Conhecimento House' },
+  { campo: 'modalidade', titulo: 'Modal' },
+  { campo: 'ceMercanteRuc', titulo: 'CE Mercante / RUC' },
+  { campo: 'numeroDuimp', titulo: 'DUIMP' },
+  { campo: 'dataRegistroDuimp', titulo: 'Data registro' },
+  { campo: 'dataDesembaraco', titulo: 'Desembaraço' },
+  { campo: 'recintoAlfandegado', titulo: 'Recinto alfandegado' },
+] as const;
+
+type CampoOrdenacaoProcesso = typeof colunasProcessos[number]['campo'];
 
 @Component({
   selector: 'app-lista-processos',
@@ -86,6 +88,114 @@ export class ListaProcessosComponent implements OnInit {
     number,
     ProcessoAtualizacaoDadosDto
   >();
+
+  readonly colunas = colunasProcessos;
+  readonly larguraMinima = 100;
+  private readonly chaveLarguras = 'atlas:processos:larguras:v1';
+  private readonly camposGrade = [
+    'selecao',
+    ...this.colunas.map((coluna) => coluna.campo),
+  ];
+
+  largurasColunas: number[] = this.restaurarLarguras();
+
+  private redimensionamento?: {
+    ponteiro: number;
+    indice: number;
+    inicioX: number;
+    larguraInicial: number;
+  };
+
+  get larguraTabela(): number | null {
+    if (!this.largurasColunas.length) return null;
+    return this.largurasColunas.reduce((total, largura) => total + largura, 0);
+  }
+
+  private restaurarLarguras(): number[] {
+    try {
+      const salvo = localStorage.getItem(this.chaveLarguras);
+      if (!salvo) return [];
+
+      const dados = JSON.parse(salvo);
+      const larguras = this.camposGrade.map((campo) => dados?.[campo]);
+      return larguras.every((largura) => Number.isFinite(largura) && largura > 0)
+        ? larguras
+        : [];
+    } catch {
+      // Sem acesso ao armazenamento ou com dados inválidos, use o layout automático.
+      return [];
+    }
+  }
+
+  private salvarLarguras(): void {
+    const dados = Object.fromEntries(
+      this.camposGrade.map((campo, indice) => [campo, this.largurasColunas[indice]]),
+    );
+
+    try {
+      localStorage.setItem(this.chaveLarguras, JSON.stringify(dados));
+    } catch {
+      console.warn('Não foi possível salvar as larguras das colunas.');
+    }
+  }
+
+  private medirColunas(linha: HTMLTableRowElement): void {
+    if (this.largurasColunas.length) return;
+
+    // Preserve as larguras que o navegador calculou antes de fixar o layout.
+    this.largurasColunas = Array.from(linha.cells, (celula) =>
+      celula.getBoundingClientRect().width,
+    );
+  }
+
+  iniciarRedimensionamento(evento: PointerEvent, linha: HTMLTableRowElement, indice: number): void {
+    if (evento.button !== 0 || this.redimensionamento) return;
+
+    const alca = evento.currentTarget as HTMLElement;
+    evento.preventDefault();
+    alca.setPointerCapture(evento.pointerId);
+    this.medirColunas(linha);
+    this.redimensionamento = {
+      ponteiro: evento.pointerId,
+      indice,
+      inicioX: evento.clientX,
+      larguraInicial: this.largurasColunas[indice],
+    };
+  }
+
+  redimensionarColuna(evento: PointerEvent): void {
+    const ajuste = this.redimensionamento;
+    if (!ajuste || ajuste.ponteiro !== evento.pointerId) return;
+
+    const deslocamento = evento.clientX - ajuste.inicioX;
+    this.largurasColunas[ajuste.indice] = Math.max(
+      this.larguraMinima,
+      ajuste.larguraInicial + deslocamento,
+    );
+  }
+
+  encerrarRedimensionamento(evento: PointerEvent): void {
+    const ajuste = this.redimensionamento;
+    if (!ajuste || ajuste.ponteiro !== evento.pointerId) return;
+
+    this.redimensionamento = undefined;
+    if (this.largurasColunas[ajuste.indice] !== ajuste.larguraInicial) {
+      this.salvarLarguras();
+    }
+  }
+
+  ajustarComTeclado(evento: KeyboardEvent, linha: HTMLTableRowElement, indice: number): void {
+    if (evento.key !== 'ArrowLeft' && evento.key !== 'ArrowRight') return;
+
+    evento.preventDefault();
+    this.medirColunas(linha);
+    const passo = evento.key === 'ArrowRight' ? 10 : -10;
+    const largura = Math.max(this.larguraMinima, this.largurasColunas[indice] + passo);
+    if (largura === this.largurasColunas[indice]) return;
+
+    this.largurasColunas[indice] = largura;
+    this.salvarLarguras();
+  }
 
   salvandoAlteracoes = false;
 
@@ -635,6 +745,11 @@ export class ListaProcessosComponent implements OnInit {
     if (!/^[A-Z0-9]{12}\d{2}$/.test(cnpj)) return valor ?? 'Pendente';
 
     return `${cnpj.slice(0, 2)}.${cnpj.slice(2, 5)}.${cnpj.slice(5, 8)}/${cnpj.slice(8, 12)}-${cnpj.slice(12)}`;
+  }
+
+  formatarFinalCnpj(valor: string): string {
+    const cnpj = this.normalizarCnpj(valor);
+    return `${cnpj.slice(-4, -2)}-${cnpj.slice(-2)}`;
   }
 
   formatarDataGrade(valor?: string | null): string {

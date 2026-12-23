@@ -70,6 +70,7 @@ export class DuimpComponent implements OnInit {
   carregandoRascunho = false;
   salvandoRascunho = false;
   mensagemRascunho = '';
+  mensagemTextoPadraoCliente = '';
 
   private rascunhoApi?: DuimpRascunhoApiDto;
 
@@ -106,7 +107,7 @@ export class DuimpComponent implements OnInit {
     private processosService: ProcessosService,
     private duimpService: DuimpService,
     private documentosService: DocumentosService,
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     const numeroProcesso = this.route.snapshot.paramMap.get('id');
@@ -138,9 +139,70 @@ export class DuimpComponent implements OnInit {
     });
   }
 
+  get cnpjImportadorFormatado(): string {
+    const valor = this.duimp?.cpfCnpjImportador ?? '';
+    const cnpj = valor.replace(/[^a-z0-9]/gi, '').toUpperCase();
+    const partes = /^([A-Z0-9]{2})([A-Z0-9]{3})([A-Z0-9]{3})([A-Z0-9]{4})(\d{2})$/.exec(cnpj);
+
+    return partes
+      ? `${partes[1]}.${partes[2]}.${partes[3]}/${partes[4]}-${partes[5]}`
+      : valor;
+  }
+
+  private get chaveTextoPadraoCliente(): string | null {
+    const cnpj = (this.processo?.cnpjImportador ?? '')
+      .replace(/[^a-z0-9]/gi, '')
+      .toUpperCase();
+    return /^[A-Z0-9]{12}\d{2}$/.test(cnpj)
+      ? `atlas:duimp:texto-padrao:${cnpj.slice(0, 8)}`
+      : null;
+  }
+
+  salvarTextoPadraoCliente(): void {
+    const chave = this.chaveTextoPadraoCliente;
+    const texto = this.duimp?.textoPadrao.trim();
+    if (!chave || !texto) {
+      this.mensagemTextoPadraoCliente = 'Informe um texto padrão e confira o CNPJ do importador.';
+      return;
+    }
+
+    try {
+      localStorage.setItem(chave, texto);
+      this.mensagemTextoPadraoCliente = 'Texto padrão salvo para este cliente neste navegador.';
+    } catch {
+      this.mensagemTextoPadraoCliente = 'Não foi possível salvar o texto neste navegador.';
+    }
+  }
+
+  carregarTextoPadraoCliente(): void {
+    const chave = this.chaveTextoPadraoCliente;
+    if (!chave || !this.duimp) {
+      this.mensagemTextoPadraoCliente = 'Confira o CNPJ do importador.';
+      return;
+    }
+
+    try {
+      const texto = localStorage.getItem(chave);
+      if (!texto) {
+        this.mensagemTextoPadraoCliente = 'Ainda não há texto padrão salvo para este cliente.';
+        return;
+      }
+
+      this.duimp.textoPadrao = texto;
+      this.atualizarDadosDuimp();
+      this.mensagemTextoPadraoCliente = 'Texto padrão do cliente aplicado.';
+    } catch {
+      this.mensagemTextoPadraoCliente = 'Não foi possível carregar o texto neste navegador.';
+    }
+  }
+
   private inicializarProcesso(processo: Processo): void {
     this.processo = processo;
     this.duimp = this.duimpService.obterOuCriar(processo.numero);
+    this.duimp.tipoPessoaImportador = 'Pessoa Jurídica';
+    this.duimp.cpfCnpjImportador = processo.cnpjImportador ?? '';
+    this.duimp.nomeImportador = processo.importador ?? '';
+    this.duimp.nomeImportador = processo.importador ?? '';
     this.carregarRascunhoApi();
     this.atualizarDocumentos();
   }
@@ -160,7 +222,7 @@ export class DuimpComponent implements OnInit {
         (total, item) =>
           total +
           (item.quantidade ?? 0) *
-            (item.valorUnitarioCondicaoVenda ?? item.valorUnitario ?? 0),
+          (item.valorUnitarioCondicaoVenda ?? item.valorUnitario ?? 0),
         0,
       ) ?? 0
     );
@@ -208,16 +270,6 @@ export class DuimpComponent implements OnInit {
     if (!this.duimp) return;
 
     this.rascunhoApi = rascunho;
-    this.duimp.tipoPessoaImportador =
-      rascunho.tipoPessoaImportador === 'F'
-        ? 'Pessoa Física'
-        : rascunho.tipoPessoaImportador === 'J'
-          ? 'Pessoa Jurídica'
-          : this.duimp.tipoPessoaImportador;
-    this.duimp.cpfCnpjImportador =
-      rascunho.documentoImportador ?? this.duimp.cpfCnpjImportador;
-    this.duimp.nomeImportador =
-      rascunho.nomeImportador ?? this.duimp.nomeImportador;
     this.duimp.enderecoImportador = rascunho.logradouroImportador ?? '';
     this.duimp.numeroEnderecoImportador =
       rascunho.numeroEnderecoImportador ?? '';
@@ -1018,27 +1070,8 @@ export class DuimpComponent implements OnInit {
     const documentoImportador = duimp.cpfCnpjImportador
       .replace(/[^a-z0-9]/gi, '')
       .toUpperCase();
-    const documentoValido = duimp.tipoPessoaImportador === 'Pessoa Jurídica'
-      ? /^[A-Z0-9]{12}\d{2}$/.test(documentoImportador)
-      : /^\d{11}$/.test(documentoImportador);
-
-    if (!documentoValido) {
-      avisos.push(
-        `Identificação: confira o ${duimp.tipoPessoaImportador === 'Pessoa Jurídica' ? 'CNPJ' : 'CPF'
-        } do importador.`,
-      );
-    }
-
-    if (!duimp.nomeImportador.trim()) {
-      avisos.push('Identificação: informe o nome ou a razão social do importador.');
-    }
-
-    if (!duimp.enderecoImportador.trim()) {
-      avisos.push('Identificação: informe o endereço do importador.');
-    }
-
-    if (!duimp.municipioImportador.trim() || !duimp.ufImportador.trim()) {
-      avisos.push('Identificação: confira município e UF do importador.');
+    if (!/^[A-Z0-9]{12}\d{2}$/.test(documentoImportador)) {
+      avisos.push('Identificação: confira o CNPJ do importador vinculado ao processo.');
     }
 
     if (!carga.unidadesDespacho.some((unidade) => unidade.trim())) {

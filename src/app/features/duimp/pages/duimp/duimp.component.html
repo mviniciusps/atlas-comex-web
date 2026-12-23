@@ -116,65 +116,12 @@
     </div>
     <div class="grade-campos">
       <label>
-        Tipo de pessoa
-        <select [(ngModel)]="duimp.tipoPessoaImportador" (ngModelChange)="atualizarDadosDuimp()">
-          <option value="Pessoa Jurídica">
-            Pessoa Jurídica
-          </option>
-          <option value="Pessoa Física">
-            Pessoa Física
-          </option>
-        </select>
+        CNPJ do importador
+        <input [value]="cnpjImportadorFormatado" placeholder="CNPJ não informado no processo" readonly />
       </label>
       <label>
-        {{ duimp.tipoPessoaImportador === 'Pessoa Jurídica' ? 'CNPJ do importador' : 'CPF do importador' }}
-        <input [(ngModel)]="duimp.cpfCnpjImportador" (ngModelChange)="atualizarDadosDuimp()"
-          [placeholder]="duimp.tipoPessoaImportador === 'Pessoa Jurídica' ? '00.000.000/0000-00' : '000.000.000-00'" />
-      </label>
-      <label>
-        Nome / razão social
-        <input [(ngModel)]="duimp.nomeImportador" (ngModelChange)="atualizarDadosDuimp()"
-          placeholder="Nome do importador" />
-      </label>
-      <label>
-        Logradouro
-        <input [(ngModel)]="duimp.enderecoImportador" (ngModelChange)="atualizarDadosDuimp()"
-          placeholder="Rua ou avenida" />
-      </label>
-      <label>
-        Número
-        <input [(ngModel)]="duimp.numeroEnderecoImportador" (ngModelChange)="atualizarDadosDuimp()"
-          placeholder="Número" />
-      </label>
-      <label>
-        Bairro
-        <input [(ngModel)]="duimp.bairroImportador" (ngModelChange)="atualizarDadosDuimp()"
-          placeholder="Bairro" />
-      </label>
-      <label>
-        Município
-        <input [(ngModel)]="duimp.municipioImportador" (ngModelChange)="atualizarDadosDuimp()"
-          placeholder="Município" />
-      </label>
-      <label>
-        UF
-        <input maxlength="2" [(ngModel)]="duimp.ufImportador" (ngModelChange)="atualizarDadosDuimp()"
-          placeholder="UF" />
-      </label>
-      <label>
-        CEP
-        <input [(ngModel)]="duimp.cepImportador" (ngModelChange)="atualizarDadosDuimp()"
-          placeholder="00000-000" />
-      </label>
-      <label>
-        País
-        <input [(ngModel)]="duimp.paisImportador" (ngModelChange)="atualizarDadosDuimp()"
-          placeholder="Brasil" />
-      </label>
-      <label class="campo-largo">
-        Complemento do endereço
-        <input [(ngModel)]="duimp.complementoEnderecoImportador" (ngModelChange)="atualizarDadosDuimp()"
-          placeholder="Complemento (opcional)" />
+        Razão social
+        <input [value]="duimp.nomeImportador" placeholder="Razão social não informada no processo" readonly />
       </label>
     </div>
   </section>
@@ -204,11 +151,23 @@
     </label>
     @if (duimp.usarTextoPadrao) {
     <label class="campo-bloco">
-      Texto padrão salvo
+      Texto padrão do cliente
       <textarea rows="4" [(ngModel)]="duimp.textoPadrao" (ngModelChange)="atualizarDadosDuimp()"
-        placeholder="Selecione ou informe o texto padrão">
+        placeholder="Informe o texto padrão do cliente">
             </textarea>
     </label>
+    <div class="d-flex flex-wrap gap-2 mt-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="carregarTextoPadraoCliente()">
+        Usar texto salvo do cliente
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary"
+        [disabled]="!duimp.textoPadrao.trim()" (click)="salvarTextoPadraoCliente()">
+        Salvar como padrão do cliente
+      </button>
+    </div>
+    @if (mensagemTextoPadraoCliente) {
+      <p class="ajuda mt-2 mb-0" role="status">{{ mensagemTextoPadraoCliente }}</p>
+    }
     }
   </section>
   }

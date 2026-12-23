@@ -32,8 +32,8 @@ export class DetalheProcessoComponent implements OnInit {
   documentos: DocumentoProcesso[] = [];
   carregandoDocumentos = false;
   dialogoUploadAberto = false;
-  arquivosSelecionados: File[] = [];
-  tipoDocumentoNovo: TipoDocumento = 'Outro';
+  arquivosSelecionados: { arquivo: File; tipo: TipoDocumento }[] = [];
+  tipoDocumentoLote: TipoDocumento | null = null;
   incluirNovoNaDuimp = false;
 
   readonly tiposDocumentoDisponiveis: TipoDocumento[] = [
@@ -169,20 +169,25 @@ export class DetalheProcessoComponent implements OnInit {
       arquivosValidos.push(arquivo);
     }
 
-    this.arquivosSelecionados = arquivosValidos;
-
-    if (arquivosValidos.length === 1) {
-      this.tipoDocumentoNovo = this.identificarTipoDocumento(
-        arquivosValidos[0].name,
-      );
-    }
+    this.arquivosSelecionados = arquivosValidos.map((arquivo) => ({
+      arquivo,
+      tipo: this.identificarTipoDocumento(arquivo.name),
+    }));
 
     input.value = '';
   }
 
+  aplicarTipoATodos(): void {
+    const tipo = this.tipoDocumentoLote;
+    if (tipo === null) return;
+
+    for (const item of this.arquivosSelecionados) {
+      item.tipo = tipo;
+    }
+  }
+
   private enviarArquivos(
-    arquivos: File[],
-    tipoDocumento: TipoDocumento,
+    arquivos: typeof this.arquivosSelecionados,
     incluirNaDuimp: boolean,
   ): void {
     const idProcesso = this.processo?.idProcesso;
@@ -194,7 +199,7 @@ export class DetalheProcessoComponent implements OnInit {
         this.criarChaveArquivo(documento.nomeArquivo, documento.tamanhoBytes),
       ),
     );
-    const arquivosSemDuplicidade = arquivos.filter((arquivo) => {
+    const arquivosSemDuplicidade = arquivos.filter(({ arquivo }) => {
       const chave = this.criarChaveArquivo(arquivo.name, arquivo.size);
 
       if (chavesExistentes.has(chave)) {
@@ -209,9 +214,9 @@ export class DetalheProcessoComponent implements OnInit {
     if (arquivosSemDuplicidade.length === 0) return;
 
     this.carregandoDocumentos = true;
-    const envios = arquivosSemDuplicidade.map((arquivo) =>
+    const envios = arquivosSemDuplicidade.map(({ arquivo, tipo }) =>
       this.documentosService
-        .enviar(idProcesso, arquivo, tipoDocumento, incluirNaDuimp)
+        .enviar(idProcesso, arquivo, tipo, incluirNaDuimp)
         .pipe(catchError(() => of(null))),
     );
 
@@ -408,7 +413,7 @@ export class DetalheProcessoComponent implements OnInit {
   abrirDialogoUpload(): void {
     this.mensagensUpload = [];
     this.arquivosSelecionados = [];
-    this.tipoDocumentoNovo = 'Outro';
+    this.tipoDocumentoLote = null;
     this.incluirNovoNaDuimp = false;
     this.dialogoUploadAberto = true;
   }
@@ -423,7 +428,6 @@ export class DetalheProcessoComponent implements OnInit {
 
     this.enviarArquivos(
       this.arquivosSelecionados,
-      this.tipoDocumentoNovo,
       this.incluirNovoNaDuimp,
     );
 
