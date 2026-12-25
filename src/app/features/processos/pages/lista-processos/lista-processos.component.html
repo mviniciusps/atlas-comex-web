@@ -83,7 +83,8 @@
               </button>
             </div>
 
-            <select [class.campo-vazio]="novoProcesso.idEstabelecimento == null" id="estabelecimento-importador" class="form-select" [(ngModel)]="novoProcesso.idEstabelecimento"
+            <select [class.campo-vazio]="novoProcesso.idEstabelecimento == null" id="estabelecimento-importador"
+              class="form-select" [(ngModel)]="novoProcesso.idEstabelecimento"
               [disabled]="carregandoImportadores || importadores.length === 0">
               <option [ngValue]="null">Selecione um estabelecimento</option>
 
@@ -114,7 +115,8 @@
 
           <label>
             Chegada prevista
-            <input type="date" [(ngModel)]="novoProcesso.previsaoChegada" [class.campo-vazio]="!novoProcesso.previsaoChegada"/>
+            <input type="date" [(ngModel)]="novoProcesso.previsaoChegada"
+              [class.campo-vazio]="!novoProcesso.previsaoChegada" />
           </label>
         </div>
 
@@ -278,30 +280,39 @@
 
     <!-- Tabela responsiva: em telas estreitas, permite rolagem horizontal. -->
     <div class="tabela-responsiva table-responsive flex-grow-1">
-      <table class="table table-hover table-sm align-middle mb-0"
-        [class.grade-ajustada]="largurasColunas.length > 0" [style.width.px]="larguraTabela">
+      <table class="table table-hover table-sm align-middle mb-0" [class.grade-ajustada]="largurasColunas.length > 0"
+        [style.width.px]="larguraTabela">
         <thead class="table-light">
           <tr #cabecalho>
             <th class="coluna-selecao" [style.width.px]="largurasColunas[0]">
               <span class="texto-acessivel">Selecionar processo</span>
             </th>
             @for (coluna of colunas; track coluna.campo) {
-              @let indice = $index + 1;
-              <th scope="col" [class.coluna-observacoes]="coluna.campo === 'observacoes'"
-                [attr.aria-sort]="ariaOrdenacao(coluna.campo)" [style.width.px]="largurasColunas[indice]">
-                <button class="botao-ordenacao" type="button" (click)="ordenarPor(coluna.campo)"
-                  [title]="coluna.titulo">
-                  <span class="text-truncate">{{ coluna.titulo }}</span>
-                  <span aria-hidden="true">{{ indicadorOrdenacao(coluna.campo) }}</span>
-                </button>
-                <span class="alca-coluna" role="separator" tabindex="0" aria-orientation="vertical"
-                  [attr.aria-label]="'Ajustar largura de ' + coluna.titulo"
-                  [attr.aria-valuemin]="larguraMinima" [attr.aria-valuenow]="largurasColunas[indice]"
-                  (pointerdown)="iniciarRedimensionamento($event, cabecalho, indice)"
-                  (pointermove)="redimensionarColuna($event)"
-                  (lostpointercapture)="encerrarRedimensionamento($event)"
-                  (keydown)="ajustarComTeclado($event, cabecalho, indice)"></span>
-              </th>
+            @let indice = $index + 1;
+            <th scope="col"
+            [class.coluna-observacoes]="coluna.campo === 'observacoes'"
+            [attr.aria-sort]="ariaOrdenacao(coluna.campo)"
+            [style.width.px]="largurasColunas[indice]"
+            (dragover)="permitirSoltar($event)"
+            (drop)="soltarColuna($event, $index)">
+
+              <button class="botao-ordenacao"
+                type="button"
+                (click)="ordenarPor(coluna.campo)"
+                [title]="coluna.titulo"
+                draggable="true"
+                (dragstart)="iniciarArraste($event, $index)"
+                (dragend)="encerrarArraste()">
+                <span class="text-truncate">{{ coluna.titulo }}</span>
+                <span aria-hidden="true">{{ indicadorOrdenacao(coluna.campo) }}</span>
+              </button>
+              <span class="alca-coluna" role="separator" tabindex="0" aria-orientation="vertical"
+                [attr.aria-label]="'Ajustar largura de ' + coluna.titulo" [attr.aria-valuemin]="larguraMinima"
+                [attr.aria-valuenow]="largurasColunas[indice]"
+                (pointerdown)="iniciarRedimensionamento($event, cabecalho, indice)"
+                (pointermove)="redimensionarColuna($event)" (lostpointercapture)="encerrarRedimensionamento($event)"
+                (keydown)="ajustarComTeclado($event, cabecalho, indice)"></span>
+            </th>
             }
           </tr>
         </thead>
@@ -319,96 +330,130 @@
                 [attr.aria-label]="'Selecionar processo ' + processo.numero" />
             </td>
 
-            <td>
-              <!-- O número abre a página de detalhes do processo. -->
-              <a class="link-processo" [routerLink]="['/processos', processo.numero]">
-                {{ processo.numero }}
-              </a>
-            </td>
-            <!-- Campos editáveis: ngModel atualiza os dados em memória enquanto o app está aberto. -->
-            <td>
-              <input type="text" class="form-control form-control-sm campo-grade"
-                [class.valor-pendente]="!processo.referenciaCliente" [(ngModel)]="processo.referenciaCliente"
-                placeholder="Pendente" aria-label="Referência do cliente"
-                (ngModelChange)="registrarAlteracao(processo)" />
-            </td>
-            <td>
-              <input type="date" class="form-control form-control-sm campo-grade"
-                [class.valor-pendente]="!processo.previsaoChegada" [(ngModel)]="processo.previsaoChegada"
-                placeholder="Pendente" aria-label="Previsão de chegada"
-                (ngModelChange)="registrarAlteracao(processo)" />
-            </td>
-            <td>
-              <!-- Valor automático exibido como texto, sem campo para edição manual. -->
-              <span class="campo-automatico" [class.valor-pendente]="!processo.chegada">
-                {{ processo.chegada || 'Pendente' }}
-              </span>
-            </td>
-            <td>
-              <input type="text" class="form-control form-control-sm campo-grade"
-                [class.valor-pendente]="!processo.exportador" [(ngModel)]="processo.exportador" placeholder="Pendente"
-                aria-label="Exportador" (ngModelChange)="registrarAlteracao(processo)" />
-            </td>
-            <!-- Observações ocupa uma coluna mais larga para facilitar leitura e edição. -->
-            <td class="coluna-observacoes">
-              <textarea class="form-control form-control-sm campo-grade campo-observacoes"
-                [(ngModel)]="processo.observacoes" placeholder="Adicionar observa&#231;&#227;o" rows="1"
-                aria-label="Observações do processo" (ngModelChange)="registrarAlteracao(processo)"></textarea>
-            </td>
-            <td>
-              <span class="campo-automatico" [class.valor-pendente]="!processo.cnpjImportador">
-                {{ formatarCnpj(processo.cnpjImportador) }}
-              </span>
-            </td>
-            <td>
-              <input type="text" class="form-control form-control-sm campo-grade"
-                [class.valor-pendente]="!processo.conhecimentoMaster" [(ngModel)]="processo.conhecimentoMaster"
-                placeholder="Pendente" aria-label="Conhecimento Master"
-                (ngModelChange)="registrarAlteracao(processo)" />
-            </td>
-            <td>
-              <input type="text" class="form-control form-control-sm campo-grade"
-                [class.valor-pendente]="!processo.conhecimentoHouse" [(ngModel)]="processo.conhecimentoHouse"
-                placeholder="Pendente" aria-label="Conhecimento House" (ngModelChange)="registrarAlteracao(processo)" />
-            </td>
-            <td>
-              <select class="form-select form-select-sm campo-grade" [(ngModel)]="processo.modalidade"
-                [class.valor-pendente]="!processo.modalidade" aria-label="Modal"
-                (ngModelChange)="registrarAlteracao(processo)">
-                <option value="Mar&#237;timo">Mar&#237;timo</option>
-                <option value="A&#233;reo">A&#233;reo</option>
-                <option value="Rodovi&#225;rio">Rodovi&#225;rio</option>
-              </select>
-            </td>
-            <td>
-              <!-- Valor automático exibido como texto, sem campo para edição manual. -->
-              <span class="campo-automatico" [class.valor-pendente]="!processo.ceMercanteRuc">
-                {{ processo.ceMercanteRuc || 'Pendente' }}
-              </span>
-            </td>
-            <td>
-              <!-- Valor automático exibido como texto, sem campo para edição manual. -->
-              <span class="campo-automatico" [class.valor-pendente]="!processo.numeroDuimp">
-                {{ processo.numeroDuimp || 'Pendente' }}
-              </span>
-            </td>
-            <td>
-              <!-- Valor automático exibido como texto, sem campo para edição manual. -->
-              <span class="campo-automatico" [class.valor-pendente]="!processo.dataRegistroDuimp">
-                {{ processo.dataRegistroDuimp || 'Pendente' }}
-              </span>
-            </td>
-            <td>
-              <span class="campo-automatico" [class.valor-pendente]="!processo.dataDesembaraco">
-                {{ formatarDataGrade(processo.dataDesembaraco) }}
-              </span>
-            </td>
-            <td>
-              <input type="text" class="form-control form-control-sm campo-grade"
-                [class.valor-pendente]="!processo.recintoAlfandegado" [(ngModel)]="processo.recintoAlfandegado"
-                placeholder="Pendente" aria-label="Recinto alfandegado"
-                (ngModelChange)="registrarAlteracao(processo)" />
-            </td>
+            @for (coluna of colunas; track coluna.campo) {
+              @switch (coluna.campo) {
+                @case ('numero') {
+                  <td>
+                    <!-- O número abre a página de detalhes do processo. -->
+                    <a class="link-processo" [routerLink]="['/processos', processo.numero]">
+                      {{ processo.numero }}
+                    </a>
+                  </td>
+                }
+                @case ('referenciaCliente') {
+                  <!-- Campos editáveis: ngModel atualiza os dados em memória enquanto o app está aberto. -->
+                  <td>
+                    <input type="text" class="form-control form-control-sm campo-grade"
+                      [class.valor-pendente]="!processo.referenciaCliente" [(ngModel)]="processo.referenciaCliente"
+                      placeholder="Pendente" aria-label="Referência do cliente"
+                      (ngModelChange)="registrarAlteracao(processo)" />
+                  </td>
+                }
+                @case ('previsaoChegada') {
+                  <td>
+                    <input type="date" class="form-control form-control-sm campo-grade"
+                      [class.valor-pendente]="!processo.previsaoChegada" [(ngModel)]="processo.previsaoChegada"
+                      placeholder="Pendente" aria-label="Previsão de chegada"
+                      (ngModelChange)="registrarAlteracao(processo)" />
+                  </td>
+                }
+                @case ('chegada') {
+                  <td>
+                    <!-- Valor automático exibido como texto, sem campo para edição manual. -->
+                    <span class="campo-automatico" [class.valor-pendente]="!processo.chegada">
+                      {{ processo.chegada || 'Pendente' }}
+                    </span>
+                  </td>
+                }
+                @case ('exportador') {
+                  <td>
+                    <input type="text" class="form-control form-control-sm campo-grade"
+                      [class.valor-pendente]="!processo.exportador" [(ngModel)]="processo.exportador" placeholder="Pendente"
+                      aria-label="Exportador" (ngModelChange)="registrarAlteracao(processo)" />
+                  </td>
+                }
+                @case ('observacoes') {
+                  <!-- Observações ocupa uma coluna mais larga para facilitar leitura e edição. -->
+                  <td class="coluna-observacoes">
+                    <textarea class="form-control form-control-sm campo-grade campo-observacoes"
+                      [(ngModel)]="processo.observacoes" placeholder="Adicionar observa&#231;&#227;o" rows="1"
+                      aria-label="Observações do processo" (ngModelChange)="registrarAlteracao(processo)"></textarea>
+                  </td>
+                }
+                @case ('cnpjImportador') {
+                  <td>
+                    <span class="campo-automatico" [class.valor-pendente]="!processo.cnpjImportador">
+                      {{ formatarCnpj(processo.cnpjImportador) }}
+                    </span>
+                  </td>
+                }
+                @case ('conhecimentoMaster') {
+                  <td>
+                    <input type="text" class="form-control form-control-sm campo-grade"
+                      [class.valor-pendente]="!processo.conhecimentoMaster" [(ngModel)]="processo.conhecimentoMaster"
+                      placeholder="Pendente" aria-label="Conhecimento Master"
+                      (ngModelChange)="registrarAlteracao(processo)" />
+                  </td>
+                }
+                @case ('conhecimentoHouse') {
+                  <td>
+                    <input type="text" class="form-control form-control-sm campo-grade"
+                      [class.valor-pendente]="!processo.conhecimentoHouse" [(ngModel)]="processo.conhecimentoHouse"
+                      placeholder="Pendente" aria-label="Conhecimento House" (ngModelChange)="registrarAlteracao(processo)" />
+                  </td>
+                }
+                @case ('modalidade') {
+                  <td>
+                    <select class="form-select form-select-sm campo-grade" [(ngModel)]="processo.modalidade"
+                      [class.valor-pendente]="!processo.modalidade" aria-label="Modal"
+                      (ngModelChange)="registrarAlteracao(processo)">
+                      <option value="Mar&#237;timo">Mar&#237;timo</option>
+                      <option value="A&#233;reo">A&#233;reo</option>
+                      <option value="Rodovi&#225;rio">Rodovi&#225;rio</option>
+                    </select>
+                  </td>
+                }
+                @case ('ceMercanteRuc') {
+                  <td>
+                    <!-- Valor automático exibido como texto, sem campo para edição manual. -->
+                    <span class="campo-automatico" [class.valor-pendente]="!processo.ceMercanteRuc">
+                      {{ processo.ceMercanteRuc || 'Pendente' }}
+                    </span>
+                  </td>
+                }
+                @case ('numeroDuimp') {
+                  <td>
+                    <!-- Valor automático exibido como texto, sem campo para edição manual. -->
+                    <span class="campo-automatico" [class.valor-pendente]="!processo.numeroDuimp">
+                      {{ processo.numeroDuimp || 'Pendente' }}
+                    </span>
+                  </td>
+                }
+                @case ('dataRegistroDuimp') {
+                  <td>
+                    <!-- Valor automático exibido como texto, sem campo para edição manual. -->
+                    <span class="campo-automatico" [class.valor-pendente]="!processo.dataRegistroDuimp">
+                      {{ processo.dataRegistroDuimp || 'Pendente' }}
+                    </span>
+                  </td>
+                }
+                @case ('dataDesembaraco') {
+                  <td>
+                    <span class="campo-automatico" [class.valor-pendente]="!processo.dataDesembaraco">
+                      {{ formatarDataGrade(processo.dataDesembaraco) }}
+                    </span>
+                  </td>
+                }
+                @case ('recintoAlfandegado') {
+                  <td>
+                    <input type="text" class="form-control form-control-sm campo-grade"
+                      [class.valor-pendente]="!processo.recintoAlfandegado" [(ngModel)]="processo.recintoAlfandegado"
+                      placeholder="Pendente" aria-label="Recinto alfandegado"
+                      (ngModelChange)="registrarAlteracao(processo)" />
+                  </td>
+                }
+              }
+            }
           </tr>
           } @empty {
           <tr>

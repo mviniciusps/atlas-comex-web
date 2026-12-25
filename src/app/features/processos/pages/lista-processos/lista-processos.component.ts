@@ -89,13 +89,14 @@ export class ListaProcessosComponent implements OnInit {
     ProcessoAtualizacaoDadosDto
   >();
 
-  readonly colunas = colunasProcessos;
+  readonly colunas = [...colunasProcessos];
+  private colunaOrigem: number | null = null; //guardará a posição da coluna que está arrastando
   readonly larguraMinima = 100;
   private readonly chaveLarguras = 'atlas:processos:larguras:v1';
-  private readonly camposGrade = [
-    'selecao',
-    ...this.colunas.map((coluna) => coluna.campo),
-  ];
+
+  private get camposGrade(): string[] {
+    return ['selecao', ...this.colunas.map(coluna => coluna.campo)];
+  }
 
   largurasColunas: number[] = this.restaurarLarguras();
 
@@ -195,6 +196,55 @@ export class ListaProcessosComponent implements OnInit {
 
     this.largurasColunas[indice] = largura;
     this.salvarLarguras();
+  }
+
+  //Arrastar colunas
+  iniciarArraste(evento: DragEvent, indice: number): void {
+    this.colunaOrigem = indice;
+
+    if (evento.dataTransfer) {
+      evento.dataTransfer.effectAllowed = 'move';
+      evento.dataTransfer.setData(
+        'application/x-atlas-coluna',
+        String(indice)
+      )
+    }
+  }
+
+  //Qual coluna está sendo movimentada
+  permitirSoltar(evento: DragEvent): void {
+    if (this.colunaOrigem !== null) {
+      evento.preventDefault();
+    }
+  }
+
+  //Movimentar coluna
+  soltarColuna(evento: DragEvent, destino: number): void {
+    const origem = this.colunaOrigem;
+
+    if (origem === null) return;
+
+    evento.preventDefault();
+    this.encerrarArraste();
+
+    if (origem === destino) return;
+
+    // Remove a coluna da posição original
+    const [coluna] = this.colunas.splice(origem, 1);
+
+    // Insere a coluna na nova posição
+    this.colunas.splice(destino, 0, coluna);
+
+    // Movimenta a largura junto com a coluna
+    if (this.largurasColunas.length) {
+      const [largura] = this.largurasColunas.splice(origem + 1, 1);
+
+      this.largurasColunas.splice(destino + 1, 0, largura);
+    }
+  }
+
+  encerrarArraste(): void { //Limpa a posição armazenada, inclusive quando o usuário cancela o arraste.
+    this.colunaOrigem = null;
   }
 
   salvandoAlteracoes = false;
